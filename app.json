@@ -1,4 +1,19 @@
 {
-  "name": "murphWorkoutApp",
-  "displayName": "murphWorkoutApp"
+  "expo": {
+    "name": "murphWorkoutApp",
+    "slug": "murphworkoutapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.murphworkoutapp"
+    },
+    "android": {
+      "package": "com.murphworkoutapp"
+    }
+  }
 }

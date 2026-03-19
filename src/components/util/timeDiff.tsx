@@ -1,6 +1,6 @@
 const timeDiff = (totalTime: string, runStartTime: string) => {
   // Split the time by the separator
-  if (totalTime != null && runStartTime != null) {
+  if (totalTime != null && runStartTime != null && typeof totalTime === 'string' && typeof runStartTime === 'string') {
     var totalTimeSplit: string[] = totalTime.split(':');
     var runStartTimeSplit: string[] = runStartTime.split(':');
 

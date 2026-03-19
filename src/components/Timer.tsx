@@ -1,6 +1,5 @@
-import React, {FC, SetStateAction, useState} from 'react';
+import React, {FC, SetStateAction, useEffect, useRef, useState} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
-import {Stopwatch} from 'react-native-stopwatch-timer';
 
 import {Colors} from '../config/colors';
 
@@ -9,34 +8,59 @@ interface props {
   setTime: React.Dispatch<SetStateAction<number>>;
 }
 
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+
+const formatTime = (ms: number): string => {
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+};
+
 const Timer: FC<props> = props => {
   const [stopWatchRunning, setStopWatchRunning] = useState(false);
-  const [resetStopwatch, setResetStopwatch] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const startTimeRef = useRef<number>(0);
+  const accumulatedRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (stopWatchRunning) {
+      startTimeRef.current = Date.now();
+      intervalRef.current = setInterval(() => {
+        const ms = accumulatedRef.current + (Date.now() - startTimeRef.current);
+        setElapsedMs(ms);
+        props.setTime(formatTime(ms) as unknown as number);
+      }, 100);
+    } else {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      accumulatedRef.current = elapsedMs;
+    }
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    };
+  }, [stopWatchRunning]);
 
   const toggleStart = () => {
-    setStopWatchRunning(!stopWatchRunning);
-    setResetStopwatch(false);
+    setStopWatchRunning(prev => !prev);
     props.setReset(false);
   };
 
   const resetStopWatch = () => {
     setStopWatchRunning(false);
-    setResetStopwatch(true);
+    accumulatedRef.current = 0;
+    setElapsedMs(0);
     props.setReset(true);
   };
 
   return (
     <View style={style.container}>
       <View style={style.timer}>
-        <Stopwatch
-          laps
-          start={stopWatchRunning}
-          reset={resetStopwatch}
-          options={options}
-          getTime={(time: number) => {
-            props.setTime(time);
-          }}
-        />
+        <Text style={options.text}>{formatTime(elapsedMs)}</Text>
       </View>
       <View style={{flexDirection: 'row', flex: 1}}>
         <TouchableOpacity

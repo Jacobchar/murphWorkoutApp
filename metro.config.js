@@ -1,17 +1,15 @@
-/**
- * Metro configuration for React Native
- * https://github.com/facebook/react-native
- *
- * @format
- */
+// Learn more https://docs.expo.io/guides/customizing-metro
+const { getDefaultConfig } = require('expo/metro-config');
 
-module.exports = {
-  transformer: {
-    getTransformOptions: async () => ({
-      transform: {
-        experimentalImportSupport: false,
-        inlineRequires: true,
-      },
-    }),
-  },
-};
+/** @type {import('expo/metro-config').MetroConfig} */
+const config = getDefaultConfig(__dirname);
+
+// @react-navigation v7 ships ESM-only lib/module/ subpackages with
+// {"type":"module"} package.json files. Metro's package-exports resolver
+// treats those subdirectories as package boundaries and fails to resolve
+// relative imports inside them (e.g. ./BaseRouter.js). Disabling package
+// exports makes Metro fall back to the `main` field and use plain file
+// resolution, which works correctly.
+config.resolver.unstable_enablePackageExports = false;
+
+module.exports = config;
