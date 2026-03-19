@@ -1,11 +1,13 @@
 import React, {FC, SetStateAction, useEffect, useRef, useState} from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
-
 import {Colors} from '../config/colors';
 
-interface props {
+// #9: Props capitalised
+// #6: setTime accepts string — was Dispatch<SetStateAction<number>> forcing a
+//     dangerous "as unknown as number" cast at the call site
+interface Props {
   setReset: React.Dispatch<SetStateAction<boolean>>;
-  setTime: React.Dispatch<SetStateAction<number>>;
+  setTime: React.Dispatch<SetStateAction<string>>;
 }
 
 const pad = (n: number) => (n < 10 ? '0' : '') + n;
@@ -18,7 +20,7 @@ const formatTime = (ms: number): string => {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 };
 
-const Timer: FC<props> = props => {
+const Timer: FC<Props> = props => {
   const [stopWatchRunning, setStopWatchRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -31,7 +33,8 @@ const Timer: FC<props> = props => {
       intervalRef.current = setInterval(() => {
         const ms = accumulatedRef.current + (Date.now() - startTimeRef.current);
         setElapsedMs(ms);
-        props.setTime(formatTime(ms) as unknown as number);
+        // #6: formatTime returns a string — no cast needed now that setTime is Dispatch<string>
+        props.setTime(formatTime(ms));
       }, 100);
     } else {
       if (intervalRef.current) {
@@ -60,22 +63,18 @@ const Timer: FC<props> = props => {
   return (
     <View style={style.container}>
       <View style={style.timer}>
-        <Text style={options.text}>{formatTime(elapsedMs)}</Text>
+        {/* #20: was options.text (a plain JS object, not StyleSheet) — moved into style sheet */}
+        <Text style={style.timerText}>{formatTime(elapsedMs)}</Text>
       </View>
-      <View style={{flexDirection: 'row', flex: 1}}>
-        <TouchableOpacity
-          style={style.startResetButtons}
-          onPress={() => {
-            toggleStart();
-          }}>
+      {/* #20: inline {flexDirection:'row', flex:1} → style.buttonRow */}
+      <View style={style.buttonRow}>
+        <TouchableOpacity style={style.startResetButtons} onPress={toggleStart}>
           <Text style={style.text}>{!stopWatchRunning ? 'Start' : 'Stop'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={style.startResetButtons}
-          onPress={() => {
-            resetStopWatch();
-          }}>
-          <Text style={style.text}> Reset </Text>
+          onPress={resetStopWatch}>
+          <Text style={style.text}>Reset</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -88,10 +87,7 @@ const style = StyleSheet.create({
   container: {
     flex: 1,
     flexDirection: 'column',
-    shadowOffset: {
-      width: 6,
-      height: 6,
-    },
+    shadowOffset: {width: 6, height: 6},
     shadowOpacity: 0.8,
     shadowRadius: 50,
     padding: 5,
@@ -102,6 +98,17 @@ const style = StyleSheet.create({
     alignSelf: 'center',
     justifyContent: 'center',
   },
+  // #20: was a plain JS object (options.text) — now in StyleSheet.create
+  timerText: {
+    fontSize: 70,
+    color: Colors.WHITE,
+    marginLeft: 7,
+  },
+  buttonRow: {
+    // #20: was inline {flexDirection: 'row', flex: 1}
+    flexDirection: 'row',
+    flex: 1,
+  },
   startResetButtons: {
     flex: 1,
     flexDirection: 'row',
@@ -110,29 +117,15 @@ const style = StyleSheet.create({
     borderColor: Colors.BLACK,
     backgroundColor: 'mediumseagreen',
     elevation: 3,
-    textAlign: 'center',
     margin: 15,
   },
   text: {
     flex: 1,
     textAlign: 'center',
     color: Colors.BLACK,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 30,
     fontWeight: 'bold',
     alignSelf: 'center',
   },
 });
-
-const options = {
-  container: {
-    padding: 5,
-    borderRadius: 5,
-    width: '80%',
-  },
-  text: {
-    fontSize: 70,
-    color: '#FFF',
-    marginLeft: 7,
-  },
-};

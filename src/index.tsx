@@ -3,17 +3,10 @@ import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 
 import {StartingScreen, WorkoutScreen, HistoryScreen} from './screens';
-import {LogBox} from 'react-native';
+import {StackParamList} from './navigation/types';
 
-export type StackParamList = {
-  StartingScreen: undefined;
-  WorkoutScreen: undefined;
-  HistoryScreen: undefined;
-};
-
-LogBox.ignoreAllLogs();
-
-const Stack = createNativeStackNavigator();
+// #13: Navigator is typed with StackParamList so route names are type-checked
+const Stack = createNativeStackNavigator<StackParamList>();
 
 export default function App() {
   return (

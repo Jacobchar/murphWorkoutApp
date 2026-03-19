@@ -4,16 +4,24 @@
     "slug": "murphworkoutapp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "platforms": [
-      "ios",
-      "android"
-    ],
+    "scheme": "murphworkoutapp",
+    "platforms": ["ios", "android"],
+    "icon": "./src/assets/background.jpg",
+    "splash": {
+      "image": "./src/assets/background.jpg",
+      "resizeMode": "cover",
+      "backgroundColor": "#b0e0e6"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.murphworkoutapp"
     },
     "android": {
-      "package": "com.murphworkoutapp"
+      "package": "com.murphworkoutapp",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/background.jpg",
+        "backgroundColor": "#b0e0e6"
+      }
     }
   }
 }

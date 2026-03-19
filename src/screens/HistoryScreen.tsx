@@ -1,4 +1,4 @@
-import {NavigationProp, ParamListBase} from '@react-navigation/native';
+import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import React, {FC, useEffect, useState} from 'react';
 import {
   ImageBackground,
@@ -15,72 +15,62 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import globalStyles from '../config/styles';
 import {Colors} from '../config/colors';
 import {timeDiff} from '../components/util/timeDiff';
+import {StackParamList} from '../navigation/types';
 
-interface props {
-  navigation: NavigationProp<ParamListBase>;
+// #9: Props capitalised; #23: typed with StackParamList
+interface Props {
+  navigation: NativeStackNavigationProp<StackParamList, 'HistoryPage'>;
 }
 
-const HistoryScreen: FC<props> = ({navigation}) => {
-  const [historyDataList, setHistoryDataList] = useState<any[]>([]);
+// #11: Replace any[] with proper types matching AsyncStorage.multiGet return shape
+type WorkoutEntry = readonly [string, string | null];
+
+const HistoryScreen: FC<Props> = () => {
+  const [historyDataList, setHistoryDataList] = useState<WorkoutEntry[]>([]);
   const [itemDeleted, setItemDeleted] = useState<boolean>(false);
   const [dataReady, setDataReady] = useState<boolean>(false);
 
-  const createTwoButtonAlert = (item: any[]) =>
-    // Alert for exiting the workout screen
+  // #11: parameter typed as WorkoutEntry
+  const confirmDelete = (item: WorkoutEntry) =>
     Alert.alert(
       'Delete Log Entry',
       'Are you sure you want to delete this entry?',
       [
-        {
-          text: 'No',
-          onPress: () => {
-            // Do nothing
-          },
-          style: 'cancel',
-        },
+        {text: 'No', style: 'cancel'},
         {
           text: 'Yes',
-          onPress: () => {
-            // Delete the log entry
-            deleteLogEntry(item);
-          },
+          onPress: () => deleteLogEntry(item),
         },
       ],
     );
-
-  const calcDateValue = (obj: Date): number => {
-    return obj.getFullYear() * 2 + obj.getMonth() * 100 + obj.getDate();
-  };
 
   const importData = async () => {
     try {
       const keys = await AsyncStorage.getAllKeys();
       const result = await AsyncStorage.multiGet(keys);
-      let sortedResults = Object.values(result);
-      sortedResults.sort((objA, objB) => {
-        return (
-          calcDateValue(new Date(objB[0])) - calcDateValue(new Date(objA[0]))
-        );
-      });
-      setHistoryDataList(sortedResults);
+      // #3: fixed sort formula — was getFullYear() * 2 which breaks cross-year comparisons
+      const sorted = [...result].sort(
+        (a, b) => new Date(b[0]).getTime() - new Date(a[0]).getTime(),
+      );
+      setHistoryDataList(sorted);
       setDataReady(true);
-      return result;
     } catch (error) {
-      console.error(error);
+      // #22: user-facing error instead of silent console.error
+      setDataReady(true);
+      Alert.alert('Error', 'Failed to load workout history.');
     }
   };
 
-  const deleteLogEntry = async (item: any[]) => {
+  const deleteLogEntry = async (item: WorkoutEntry) => {
     try {
-      const keys = await AsyncStorage.removeItem(item[0]);
+      await AsyncStorage.removeItem(item[0]);
       setItemDeleted(true);
-      return true;
     } catch (error) {
-      console.error(error);
+      // #22: user-facing error
+      Alert.alert('Error', 'Failed to delete entry.');
     }
   };
 
-  // Import the data on mounting
   useEffect(() => {
     importData();
   }, []);
@@ -93,64 +83,62 @@ const HistoryScreen: FC<props> = ({navigation}) => {
   }, [itemDeleted]);
 
   const renderScreen = () => {
-    if (dataReady && historyDataList.length != 0) {
-      console.log('print damnit');
-      var numEntries: number = historyDataList.length;
-      console.log(numEntries);
+    if (!dataReady) {
       return (
         <View style={style.container}>
-          <View style={{flexDirection: 'row'}}>
-            <Text style={[style.text, {alignSelf: 'flex-end'}]}>
-              {' '}
-              First Mile{' '}
-            </Text>
+          <ActivityIndicator size="large" />
+        </View>
+      );
+    }
+
+    if (historyDataList.length !== 0) {
+      // #12: != → !==
+      const numEntries = historyDataList.length;
+      return (
+        <View style={style.container}>
+          {/* #20: inline {flexDirection:'row'} moved to style.headerRow */}
+          <View style={style.headerRow}>
+            <Text style={[style.text, style.smallText]}> First Mile </Text>
             <Text style={style.text}> Total </Text>
-            <Text style={[style.text, {alignSelf: 'flex-end'}]}>
-              {' '}
-              Last Mile{' '}
-            </Text>
+            <Text style={[style.text, style.smallText]}> Last Mile </Text>
           </View>
           <FlatList
             data={historyDataList}
+            // #24: keyExtractor added — was using default index key
+            keyExtractor={item => item[0]}
             renderItem={({item, index}) => renderItem(item, index, numEntries)}
           />
         </View>
       );
-    } else if (!dataReady) {
-      return (
-        <View style={style.container}>
-          <View>
-            <ActivityIndicator size="large" />
-          </View>
-        </View>
-      );
-    } else {
-      <View style={style.container}>
-        <View>
-          <Text style={[style.text, {textAlign: 'center'}]}>
-            No Logs Available
-          </Text>
-        </View>
-      </View>;
     }
-  };
-  const renderItem = (item: any[], index: number, totalEntries: number) => {
-    // Increment the entry number and display our times
-    let timeArray: string[] = JSON.parse(item[1]);
 
-    // Create the inverted list index using the index of the item and the total number of entries
-    var invertedIndex: number = totalEntries - index;
+    // #2: fixed missing return — was JSX without return, rendered nothing
     return (
-      <View style={{flex: 1, flexDirection: 'row', padding: 10}}>
+      <View style={style.container}>
+        <Text style={style.emptyText}>No Logs Available</Text>
+      </View>
+    );
+  };
+
+  // #11: item typed as WorkoutEntry
+  const renderItem = (
+    item: WorkoutEntry,
+    index: number,
+    totalEntries: number,
+  ) => {
+    const times: (string | undefined)[] = item[1] ? JSON.parse(item[1]) : [];
+    // #8: var → const
+    const invertedIndex = totalEntries - index;
+    return (
+      // #20: inline {flex:1, flexDirection:'row', padding:10} → style.itemRow
+      <View style={style.itemRow}>
         <Text style={style.text}> {invertedIndex}. </Text>
-        <Text style={style.mileText}>{timeArray[0]}</Text>
-        <Text style={style.timeText}>{timeArray[2]}</Text>
-        <Text style={style.mileText}>
-          {timeDiff(timeArray[2], timeArray[1])}
-        </Text>
+        <Text style={style.mileText}>{times[0]}</Text>
+        <Text style={style.timeText}>{times[2]}</Text>
+        <Text style={style.mileText}>{timeDiff(times[2], times[1])}</Text>
         <TouchableOpacity
           style={style.deleteButton}
-          onPress={() => createTwoButtonAlert(item)}>
+          onPress={() => confirmDelete(item)}>
           <Image
             style={style.deleteImage}
             source={require('../assets/garbageCan.png')}
@@ -162,14 +150,14 @@ const HistoryScreen: FC<props> = ({navigation}) => {
   };
 
   return (
-    // Background Image
     <ImageBackground
-      style={[globalStyles.backgroundImage, {flexDirection: 'column'}]}
+      // #20: inline {flexDirection:'column'} removed (column is default and was redundant)
+      style={globalStyles.backgroundImage}
       source={require('../assets/background.jpg')}>
-      <View style={{flex: 1}}>
+      {/* #20: inline {flex:1} → style.titleWrapper */}
+      <View style={style.titleWrapper}>
         <Text style={style.titleStyle}>Workout History</Text>
       </View>
-      {/* History */}
       {renderScreen()}
     </ImageBackground>
   );
@@ -182,6 +170,19 @@ const style = StyleSheet.create({
     flex: 7,
     flexDirection: 'column',
   },
+  titleWrapper: {
+    flex: 1,
+  },
+  headerRow: {
+    // #20: was inline {flexDirection: 'row'}
+    flexDirection: 'row',
+  },
+  itemRow: {
+    // #20: was inline {flex: 1, flexDirection: 'row', padding: 10}
+    flex: 1,
+    flexDirection: 'row',
+    padding: 10,
+  },
   deleteButton: {
     flex: 1,
     flexDirection: 'row',
@@ -190,7 +191,6 @@ const style = StyleSheet.create({
     borderColor: Colors.BLACK,
     backgroundColor: Colors.GREY,
     elevation: 3,
-    textAlign: 'center',
     width: '100%',
     height: '100%',
   },
@@ -198,15 +198,26 @@ const style = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: Colors.WHITE,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 25,
     alignSelf: 'center',
+  },
+  smallText: {
+    // #20: was inline {alignSelf: 'flex-end'} spread onto style.text
+    alignSelf: 'flex-end',
+  },
+  emptyText: {
+    // #20: was inline {textAlign: 'center'} spread onto style.text
+    textAlign: 'center',
+    color: Colors.WHITE,
+    fontFamily: 'sans-serif-medium',
+    fontSize: 25,
   },
   mileText: {
     flex: 2,
     textAlign: 'center',
     color: Colors.BLACK,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 15,
     alignSelf: 'center',
   },
@@ -214,7 +225,7 @@ const style = StyleSheet.create({
     flex: 4,
     textAlign: 'center',
     color: Colors.WHITE,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontWeight: 'bold',
     fontSize: 30,
     alignSelf: 'center',
@@ -231,7 +242,7 @@ const style = StyleSheet.create({
     textAlign: 'center',
     color: Colors.BACKGROUND,
     paddingTop: 20,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 50,
     fontWeight: 'bold',
     textShadowColor: 'grey',

@@ -1,9 +1,19 @@
 import React, {FC, SetStateAction, useEffect, useState} from 'react';
-import {View, Text, TouchableOpacity, Image, StyleSheet} from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  ImageSourcePropType,
+} from 'react-native';
 import {Colors} from '../config/colors';
 
-interface props {
-  imageURI: typeof require;
+// #9: Props capitalised
+interface Props {
+  // #10: ImageSourcePropType is the correct type for require() image assets
+  //      was typeof require which types the require function itself, not its return value
+  imageURI: ImageSourcePropType;
   increment: number;
   total: number;
   setWorkoutDone: React.Dispatch<SetStateAction<boolean>>;
@@ -11,18 +21,18 @@ interface props {
   reset: boolean;
 }
 
-const ExerciseTracker: FC<props> = props => {
+const ExerciseTracker: FC<Props> = props => {
   const [accumulatedWorkout, setAccumulatedWorkout] = useState<number>(0);
 
   const incrementWorkout = () => {
-    // If we are not yet at our total, increment the workout
     if (accumulatedWorkout < props.total) {
       setAccumulatedWorkout(accumulatedWorkout + props.increment);
     }
   };
 
   useEffect(() => {
-    if (accumulatedWorkout == props.total) {
+    // #12: == → ===
+    if (accumulatedWorkout === props.total) {
       props.setWorkoutDone(true);
     }
   }, [accumulatedWorkout]);
@@ -36,7 +46,7 @@ const ExerciseTracker: FC<props> = props => {
 
   return (
     <View style={style.container}>
-      {!props.workoutDone && (
+      {!props.workoutDone ? (
         <View style={style.threeElementContainer}>
           <Image
             style={style.workoutImage}
@@ -44,19 +54,17 @@ const ExerciseTracker: FC<props> = props => {
             resizeMode="contain"
           />
           <TouchableOpacity
-            style={[style.incrementButton, {backgroundColor: Colors.GREY}]}
-            onPress={() => {
-              incrementWorkout();
-            }}>
-            <Text style={[style.text, {fontSize: 40}]}>+{props.increment}</Text>
+            style={style.incrementButton}
+            onPress={incrementWorkout}>
+            <Text style={[style.text, style.incrementText]}>
+              +{props.increment}
+            </Text>
           </TouchableOpacity>
-
           <Text style={style.text}>
             {accumulatedWorkout}/{props.total}
           </Text>
         </View>
-      )}
-      {props.workoutDone && (
+      ) : (
         <View style={style.threeElementContainer}>
           <Image
             style={style.workoutImage}
@@ -86,10 +94,7 @@ const style = StyleSheet.create({
     borderWidth: 3,
     borderColor: Colors.WHITE,
     shadowColor: Colors.SHADOW,
-    shadowOffset: {
-      width: 6,
-      height: 6,
-    },
+    shadowOffset: {width: 6, height: 6},
     shadowOpacity: 0.8,
     shadowRadius: 50,
     justifyContent: 'space-between',
@@ -110,7 +115,6 @@ const style = StyleSheet.create({
     borderColor: Colors.BLACK,
     backgroundColor: Colors.GREY,
     elevation: 3,
-    textAlign: 'center',
     width: '100%',
     height: '100%',
   },
@@ -118,16 +122,20 @@ const style = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: Colors.BLACK,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 30,
     fontWeight: 'bold',
     alignSelf: 'center',
+  },
+  // #20: was inline {fontSize: 40} applied at usage site
+  incrementText: {
+    fontSize: 40,
   },
   completedText: {
     flex: 2,
     textAlign: 'center',
     color: Colors.BLACK,
-    fontFamily: 'sans serif medium',
+    fontFamily: 'sans-serif-medium',
     fontSize: 45,
     fontWeight: 'bold',
     alignSelf: 'center',
